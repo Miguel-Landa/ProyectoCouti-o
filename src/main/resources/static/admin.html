@@ -3901,7 +3901,15 @@
 
         async function cargarApoyoDecision() {
             try {
-                decApoyo = await api('/api/decisiones/apoyo?dias=' + diasApoyoDecision());
+                const rg = rangoDecision();
+                let diasApoyo = diasEntre(rg.inicio, rg.fin);
+                if (diasApoyo < 7) {
+                    diasApoyo = 7;
+                }
+                if (diasApoyo > 365) {
+                    diasApoyo = 365;
+                }
+                decApoyo = await api('/api/decisiones/apoyo?dias=' + diasApoyo + '&hasta=' + rg.fin);
             } catch (e) {
                 decApoyo = null;
             }

@@ -659,7 +659,8 @@ public class DecisionController {
     }
 
     @GetMapping("/apoyo")
-    public Map<String, Object> apoyo(@RequestParam(defaultValue = "90") int dias) {
+    public Map<String, Object> apoyo(@RequestParam(defaultValue = "90") int dias,
+                                     @RequestParam(required = false) String hasta) {
         if (dias < 7) {
             dias = 7;
         }
@@ -667,6 +668,13 @@ public class DecisionController {
             dias = 365;
         }
         LocalDate hoy = LocalDate.now(ZONA);
+        if (hasta != null && hasta.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            try {
+                hoy = LocalDate.parse(hasta);
+            } catch (DateTimeException e) {
+                hoy = LocalDate.now(ZONA);
+            }
+        }
         LocalDate inicio = hoy.minusDays(dias - 1L);
 
         int[] totales = new int[7];
