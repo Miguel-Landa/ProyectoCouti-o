@@ -338,11 +338,25 @@ public class DecisionController {
 
     private Tabla tablaPromocion(Map<String, Object> b, double[] escenarios) {
         double[] ids = numeros(b, "productos");
-        double descuento = numero(b, "descuento", 0);
+        int n = ids.length;
+        double descuentoBase = numero(b, "descuento", 0);
         double costoPromo = numero(b, "costo_promocion", 0);
-        if (descuento < 0 || descuento > 100) {
-            throw invalido("El descuento debe estar entre 0 y 100.");
+
+        double[] descuentos = new double[n];
+        Object listaDescuentos = b.get("descuentos");
+        if (listaDescuentos instanceof List && ((List<?>) listaDescuentos).size() == n) {
+            descuentos = numeros(b, "descuentos");
+        } else {
+            for (int i = 0; i < n; i++) {
+                descuentos[i] = descuentoBase;
+            }
         }
+        for (int i = 0; i < n; i++) {
+            if (descuentos[i] < 0 || descuentos[i] > 100) {
+                throw invalido("El descuento debe estar entre 0 y 100.");
+            }
+        }
+
         int m = escenarios.length;
         for (int j = 0; j < m; j++) {
             if (escenarios[j] > 100) {
@@ -350,7 +364,6 @@ public class DecisionController {
             }
         }
 
-        int n = ids.length;
         Tabla t = new Tabla();
         t.alternativas = new String[n];
         t.pagos = new double[n][m];
@@ -360,16 +373,17 @@ public class DecisionController {
             double costo = ((Number) producto.get("costo_compra")).doubleValue();
             double precio = ((Number) producto.get("precio")).doubleValue();
             int stock = ((Number) producto.get("stock")).intValue();
-            t.alternativas[i] = "[" + producto.get("sku") + "] " + producto.get("nombre");
-            double margen = precio * (1 - descuento / 100.0) - costo;
+            t.alternativas[i] = "[" + producto.get("sku") + "] " + producto.get("nombre")
+                    + " (" + cantidadTexto(descuentos[i]) + "% desc.)";
+            double margen = precio * (1 - descuentos[i] / 100.0) - costo;
             for (int j = 0; j < m; j++) {
                 t.pagos[i][j] = margen * stock * (escenarios[j] / 100.0) - costoPromo;
             }
         }
 
         t.tipoProblema = "Qué productos promocionar";
-        t.descripcion = "Descuento: " + num(descuento) + "% | Costo de la promoción: $" + num(costoPromo)
-                + ". Pago = (precio con descuento − costo) × piezas vendidas por la promoción − costo de la promoción.";
+        t.descripcion = "Costo de la promoción: $" + num(costoPromo)
+                + ". Cada alternativa usa su propio descuento. Pago = (precio con descuento − costo) × piezas vendidas por la promoción − costo de la promoción.";
         return t;
     }
 

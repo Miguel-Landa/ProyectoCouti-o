@@ -3761,6 +3761,10 @@
             if (unidad === '$') {
                 return formatearMoneda(valor);
             }
+            if (decTipo === 'descanso') {
+                const semanas = diasDecision() / 7;
+                return String(Math.round(Number(valor) * semanas)) + ' atenc.';
+            }
             return Number(valor).toFixed(2) + ' atenc.';
         }
 
@@ -4487,14 +4491,12 @@
         }
 
         function graficasProveedor() {
-            if (!decApoyo || !decApoyo.proveedores) {
-                return '';
-            }
             const etiquetas = [];
             const valores = [];
-            for (let i = 0; i < decApoyo.proveedores.length && i < 8; i++) {
-                etiquetas.push(decApoyo.proveedores[i].nombre);
-                valores.push(Number(decApoyo.proveedores[i].costoPromedio));
+            const resumen = resumenProveedores();
+            for (let i = 0; i < resumen.length && i < 8; i++) {
+                etiquetas.push(resumen[i].nombre);
+                valores.push(resumen[i].costoPromedio);
             }
             const c = comprasSemanales();
             let html = tarjetaKpi('Compras (periodo de ' + diasDecision() + ' días)', [
@@ -4527,6 +4529,60 @@
             } else {
                 cont.innerHTML = '<div class="grafica-grid">' + html + '</div>';
             }
+        }
+
+        function resumenProveedores() {
+            const lista = [];
+            const base = (decApoyo && decApoyo.proveedores) ? decApoyo.proveedores : [];
+            for (let i = 0; i < base.length; i++) {
+                lista.push({
+                    nombre: base[i].nombre,
+                    productos: Number(base[i].productos) || 0,
+                    costoPromedio: Number(base[i].costoPromedio) || 0,
+                    pedidos: 0,
+                    claves: [],
+                    piezas: 0,
+                    gasto: 0
+                });
+            }
+            for (let i = 0; i < decCompras.length; i++) {
+                const c = decCompras[i];
+                const nombre = String(c.proveedor || '').trim();
+                if (nombre === '') {
+                    continue;
+                }
+                let indice = -1;
+                for (let j = 0; j < lista.length; j++) {
+                    if (String(lista[j].nombre).trim().toLowerCase() === nombre.toLowerCase()) {
+                        indice = j;
+                    }
+                }
+                if (indice === -1) {
+                    lista.push({ nombre: nombre, productos: 0, costoPromedio: 0, pedidos: 0, claves: [], piezas: 0, gasto: 0 });
+                    indice = lista.length - 1;
+                }
+                const p = lista[indice];
+                p.pedidos = p.pedidos + 1;
+                const detalle = c.detalle || [];
+                for (let j = 0; j < detalle.length; j++) {
+                    const clave = String(detalle[j].sku || detalle[j].nombre);
+                    if (p.claves.indexOf(clave) === -1) {
+                        p.claves.push(clave);
+                    }
+                    const cantidad = Number(detalle[j].cantidad || 0);
+                    p.piezas = p.piezas + cantidad;
+                    p.gasto = p.gasto + cantidad * Number(detalle[j].costo || 0);
+                }
+            }
+            for (let i = 0; i < lista.length; i++) {
+                if (lista[i].pedidos > 0) {
+                    lista[i].productos = lista[i].claves.length;
+                    if (lista[i].piezas > 0) {
+                        lista[i].costoPromedio = lista[i].gasto / lista[i].piezas;
+                    }
+                }
+            }
+            return lista;
         }
 
         function renderizarApoyoDecision() {
@@ -4602,24 +4658,26 @@
                         </table></div>
                     </div>`;
             } else if (decTipo === 'proveedor') {
+                const resumen = resumenProveedores();
                 let filas = '';
-                for (let i = 0; i < decApoyo.proveedores.length; i++) {
-                    const p = decApoyo.proveedores[i];
+                for (let i = 0; i < resumen.length; i++) {
+                    const p = resumen[i];
                     filas += `
                         <tr>
                             <td>${esc(p.nombre)}</td>
+                            <td>${p.pedidos}</td>
                             <td>${p.productos}</td>
                             <td>${formatearMoneda(p.costoPromedio)}</td>
                         </tr>`;
                 }
                 if (filas === '') {
-                    filas = '<tr><td colspan="3" style="text-align:center;">No hay proveedores registrados.</td></tr>';
+                    filas = '<tr><td colspan="4" style="text-align:center;">No hay proveedores registrados.</td></tr>';
                 }
                 cont.innerHTML = `
                     <div class="summary-box">
                         <h3 style="font-size:0.9rem;">Proveedores registrados</h3>
                         <div class="table-scroll"><table class="data-table">
-                            <thead><tr><th>Proveedor</th><th>Productos que surte</th><th>Costo promedio por pieza</th></tr></thead>
+                            <thead><tr><th>Proveedor</th><th>Pedidos realizados</th><th>Productos que surte</th><th>Costo promedio por pieza</th></tr></thead>
                             <tbody>${filas}</tbody>
                         </table></div>
                     </div>`;
